@@ -101,6 +101,51 @@ input,select,textarea{font:inherit}
   .controls .hide-m{display:none}
 }
 
+/* ---------- pantalla completa inmersiva ---------- */
+.fs-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fs-big{flex:1 1 260px;min-height:54px;border-radius:14px;background:var(--blue);color:#fff;
+  font-size:16.5px;font-weight:700;box-shadow:0 10px 28px rgba(37,99,235,.4)}
+.fs-big:active{background:#1d4ed8}
+.fs-row p{margin:0;color:var(--muted);font-size:13px;line-height:1.45;flex:1 1 220px}
+
+body.immersive{overflow:hidden;padding:0}
+body.immersive .stats,body.immersive .panel,body.immersive .fs-row{display:none}
+body.immersive .wrap{max-width:none}
+body.immersive .stage{position:fixed;inset:0;height:100dvh;min-height:0;border:0;
+  border-radius:0;z-index:60;cursor:none}
+body.immersive.show-mini .stage{cursor:pointer}
+body.immersive .controls,body.immersive .hud,body.immersive .progress,
+.stage:fullscreen .controls,.stage:fullscreen .hud,.stage:fullscreen .progress{display:none}
+
+.mini-controls{position:absolute;left:50%;z-index:7;display:none;align-items:center;gap:4px;
+  bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  transform:translate(-50%,18px);padding:7px 9px;border-radius:999px;max-width:calc(100% - 12px);
+  background:rgba(13,18,28,.62);border:1px solid rgba(255,255,255,.18);
+  backdrop-filter:blur(10px);opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .3s,transform .3s,visibility .3s}
+body.immersive .mini-controls{display:flex}
+body.immersive.show-mini .mini-controls{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
+.mini-controls button{min-width:42px;height:44px;min-height:44px;border-radius:999px;
+  display:grid;place-items:center;font-size:16px;font-weight:700;color:#e8f6ff;padding:0 8px}
+.mini-controls button:active{background:rgba(255,255,255,.16)}
+.mini-controls .mini-exit{background:rgba(248,113,113,.22);color:#fecaca;font-size:14px;padding:0 14px}
+.mini-controls .mini-speed{min-width:27px;text-align:center;font-weight:700;color:var(--cyan);
+  font-variant-numeric:tabular-nums;font-size:15px}
+.mini-controls .sep{width:1px;height:28px;background:rgba(255,255,255,.2);margin:0 2px;flex:0 0 auto}
+.mini-hint{position:absolute;left:50%;z-index:7;display:none;transform:translate(-50%,10px);white-space:nowrap;
+  bottom:calc(72px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  background:rgba(13,18,28,.55);border:1px solid rgba(255,255,255,.14);color:#cfe9ff;
+  font-size:12.5px;font-weight:600;padding:6px 13px;border-radius:999px;
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .3s,transform .3s,visibility .3s;max-width:calc(100% - 16px)}
+body.immersive .mini-hint{display:block}
+body.immersive.show-mini .mini-hint{opacity:1;visibility:visible;transform:translate(-50%,0)}
+@media(max-height:480px){
+  .mini-controls{bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding:5px 8px}
+  .mini-controls button{height:40px;min-height:40px;min-width:40px}
+  body.immersive .mini-hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){.mini-controls,.mini-hint{transition:none}}
+
 /* ---------- paneles ---------- */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .panel h2{margin:0 0 4px;font-size:16px;font-weight:700}
@@ -186,9 +231,27 @@ input[type=range]{width:100%;height:36px;accent-color:var(--cyan);margin:0;curso
         <button id="btnMirrorH" aria-label="Espejo horizontal" title="Espejo horizontal">⇋</button>
         <button id="btnMirrorV" aria-label="Espejo vertical" title="Espejo vertical">⇅</button>
         <button id="btnMarker" class="on hide-m" aria-label="Marcador de lectura" title="Marcador">◎</button>
-        <button id="btnFull" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+        <button id="btnFull" aria-label="Leer a pantalla completa" title="Pantalla completa">⛶</button>
+      </div>
+
+      <div class="mini-hint">Toca la pantalla para pausar o seguir</div>
+      <div class="mini-controls" id="miniControls" aria-label="Controles mínimos de pantalla completa">
+        <button class="mini-exit" id="btnMiniExit" aria-label="Salir de pantalla completa">✕ Salir</button>
+        <button id="btnMiniPlay" aria-label="Reproducir o pausar">▶</button>
+        <span class="sep"></span>
+        <button id="btnMiniSlower" aria-label="Más despacio">−</button>
+        <span class="mini-speed" id="miniSpeedVal">5</span>
+        <button id="btnMiniFaster" aria-label="Más rápido">+</button>
+        <span class="sep"></span>
+        <button id="btnMiniFontDown" aria-label="Letra más pequeña">A−</button>
+        <button id="btnMiniFontUp" aria-label="Letra más grande">A+</button>
       </div>
     </div>
+  </div>
+
+  <div class="fs-row">
+    <button class="fs-big" id="btnFullBig">⛶&nbsp; Leer a pantalla completa</button>
+    <p>Vertical u horizontal: desaparecen todos los botones y el texto ocupa toda la pantalla. Toca la pantalla para pausar y ver los controles unos segundos.</p>
   </div>
 
   <section class="panel">
@@ -264,7 +327,8 @@ input[type=range]{width:100%;height:36px;accent-color:var(--cyan);margin:0;curso
       <span><b>R</b> al principio</span>
       <span><b>M</b> espejo horizontal</span>
       <span><b>F</b> pantalla completa</span>
-      <span>En el móvil: toca la pantalla para pausar y arrastra el texto con el dedo para moverte.</span>
+      <span><b>Esc</b> salir de pantalla completa</span>
+      <span>En el móvil: toca la pantalla para pausar y arrastra el texto con el dedo para moverte. A pantalla completa, un toque pausa o sigue y muestra unos segundos los controles mínimos (salir, velocidad y tamaño de letra).</span>
     </div>
   </section>
 
@@ -289,7 +353,8 @@ var EXAMPLE=[
 var state={
   playing:false, counting:false, offset:0, speed:5, font:48, width:82,
   markerPct:38, countdownSec:3, mirrorH:false, mirrorV:false, markerOn:true,
-  ink:"#e8f6ff", bg:"#000000", words:0, lastTs:0, raf:0, wakeLock:null
+  ink:"#e8f6ff", bg:"#000000", words:0, lastTs:0, raf:0, wakeLock:null,
+  immersive:false, nativeFs:false, miniTimer:0, progressVal:0
 };
 
 function wpm(){ return Math.round(70 + state.speed*16); }        // 5 → 150 pal/min
@@ -325,7 +390,9 @@ function updateStats(){
   $("stDur").textContent=fmt(durationSec());
   $("stWpm").innerHTML=wpm()+' <span>pal/min</span>';
   $("outSpeed").textContent=state.speed+" · "+wpm()+" pal/min";
-  $("speedVal").textContent=(state.speed%1?state.speed.toFixed(1).replace(".",","):state.speed);
+  var sv=(state.speed%1?state.speed.toFixed(1).replace(".",","):state.speed);
+  $("speedVal").textContent=sv;
+  $("miniSpeedVal").textContent=sv;
 }
 
 /* ---------- geometría ---------- */
@@ -337,8 +404,9 @@ function geom(){
   return {H:H,marker:m,travel:travel,start:start,end:start+travel};
 }
 function layout(keepProgress){
-  var g0=geom();
-  var prog=g0.travel? (state.offset-g0.start)/g0.travel : 0;
+  /* el progreso guardado (no los píxeles) manda: al girar el móvil o entrar
+     en pantalla completa el texto se reenvuelve y la posición se conserva */
+  var prog=state.progressVal||0;
   scriptEl.style.fontSize=state.font+"px";
   scriptEl.style.lineHeight="1.45";
   scriptEl.style.width=state.width+"%";
@@ -363,6 +431,7 @@ function progress(){
 }
 function updateHud(){
   var p=progress(), dur=durationSec();
+  state.progressVal=p;
   $("progBar").style.width=(p*100)+"%";
   $("hudPct").textContent=Math.round(p*100)+"%";
   $("hudTime").textContent=fmt(p*dur)+" / "+fmt(dur);
@@ -380,7 +449,7 @@ function tick(ts){
     var dt=(ts-state.lastTs)/1000;
     state.offset+=pxPerSec()*dt;
     var g=geom();
-    if(state.offset>=g.end){ state.offset=g.end; applyTransform(); updateHud(); pause(); toast("Fin del guion 🎬"); return; }
+    if(state.offset>=g.end){ state.offset=g.end; applyTransform(); updateHud(); pause(); toast("Fin del guion 🎬"); if(state.immersive) showMini(); return; }
     applyTransform(); updateHud();
   }
   state.lastTs=ts;
@@ -389,7 +458,7 @@ function tick(ts){
 function play(){
   if(state.playing||state.counting) return;
   var g=geom();
-  if(state.offset>=g.end-1) state.offset=g.start;          // rebobina si estaba al final
+  if(state.offset>=g.end-1){ state.offset=g.start; state.progressVal=0; }          // rebobina si estaba al final
   var atStart=state.offset<=g.start+1;
   if(atStart&&state.countdownSec>0){ runCountdown(); return; }
   startRolling();
@@ -408,6 +477,7 @@ function runCountdown(){
 function startRolling(){
   state.playing=true; state.lastTs=0;
   $("btnPlay").textContent="⏸";
+  $("btnMiniPlay").textContent="⏸";
   $("hudState").hidden=false;
   state.raf=requestAnimationFrame(tick);
   requestWake();
@@ -417,6 +487,7 @@ function pause(){
   cancelAnimationFrame(state.raf);
   if(state.counting){ clearInterval(countdown._iv); countdown.classList.remove("show"); state.counting=false; }
   $("btnPlay").textContent="▶";
+  $("btnMiniPlay").textContent="▶";
   $("hudState").hidden=true;
   releaseWake();
 }
@@ -463,21 +534,80 @@ $("btnMarker").addEventListener("click",function(e){
   e.stopPropagation(); state.markerOn=!state.markerOn;
   this.classList.toggle("on",state.markerOn); applyTransform();
 });
-function toggleFull(){
-  try{
-    if(document.fullscreenElement) document.exitFullscreen();
-    else if(stage.requestFullscreen) stage.requestFullscreen();
-    else toast("En Safari: gira el iPhone y usa el modo horizontal 📱");
-  }catch(e){ toast("Pantalla completa no disponible aquí"); }
+/* ---------- pantalla completa inmersiva ----------
+   Modo propio a 100dvh sin márgenes (funciona en Safari de iPhone, donde la
+   Fullscreen API no existe para elementos) + API nativa cuando está disponible.
+   No se bloquea la orientación: vale en vertical y en horizontal. */
+function showMini(){
+  if(!state.immersive) return;
+  document.body.classList.add("show-mini");
+  clearTimeout(state.miniTimer);
+  state.miniTimer=setTimeout(hideMini,3500);
 }
+function hideMini(){
+  clearTimeout(state.miniTimer);
+  document.body.classList.remove("show-mini");
+}
+function relayoutSoon(){
+  requestAnimationFrame(function(){layout(true)});
+  setTimeout(function(){layout(true)},140);
+  setTimeout(function(){layout(true)},420);
+}
+function enterImmersive(){
+  if(state.immersive) return;
+  state.immersive=true;
+  document.body.classList.add("immersive");
+  try{
+    var req=stage.requestFullscreen||stage.webkitRequestFullscreen;
+    if(req){
+      var p=req.call(stage);
+      if(p&&p.catch) p.catch(function(){});
+    }
+  }catch(e){/* sin API nativa: manda el modo inmersivo propio */}
+  relayoutSoon();
+  showMini();
+}
+function exitImmersive(){
+  if(!state.immersive) return;
+  state.immersive=false;
+  state.nativeFs=false;
+  hideMini();
+  document.body.classList.remove("immersive");
+  try{
+    if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen();
+    else if(document.webkitFullscreenElement&&document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }catch(e){}
+  relayoutSoon();
+}
+function toggleFull(){ state.immersive?exitImmersive():enterImmersive(); }
 $("btnFull").addEventListener("click",function(e){e.stopPropagation();toggleFull()});
-document.addEventListener("fullscreenchange",function(){ setTimeout(function(){layout(true)},60); });
+$("btnFullBig").addEventListener("click",toggleFull);
+$("btnMiniExit").addEventListener("click",function(e){e.stopPropagation();exitImmersive()});
+$("btnMiniPlay").addEventListener("click",function(e){e.stopPropagation();togglePlay();showMini()});
+$("btnMiniSlower").addEventListener("click",function(e){e.stopPropagation();setSpeed(state.speed-0.5);showMini()});
+$("btnMiniFaster").addEventListener("click",function(e){e.stopPropagation();setSpeed(state.speed+0.5);showMini()});
+$("btnMiniFontDown").addEventListener("click",function(e){e.stopPropagation();setFont(state.font-4);showMini()});
+$("btnMiniFontUp").addEventListener("click",function(e){e.stopPropagation();setFont(state.font+4);showMini()});
+function onFsChange(){
+  if(document.fullscreenElement||document.webkitFullscreenElement){
+    state.nativeFs=true;
+  }else if(state.nativeFs){
+    /* el usuario salió de la pantalla completa nativa (Esc o gesto) */
+    exitImmersive();
+    return;
+  }
+  relayoutSoon();
+}
+document.addEventListener("fullscreenchange",onFsChange);
+document.addEventListener("webkitfullscreenchange",onFsChange);
 window.addEventListener("resize",function(){layout(true)});
+window.addEventListener("orientationchange",relayoutSoon);
+if(window.visualViewport) window.visualViewport.addEventListener("resize",function(){layout(true)});
 
 /* tocar / arrastrar en la pantalla */
 var drag=null;
 stage.addEventListener("pointerdown",function(e){
-  if(e.target.closest(".controls")) return;
+  if(e.target.closest(".controls,.mini-controls")) return;
   drag={y:e.clientY,offset:state.offset,moved:false,wasPlaying:state.playing};
   stage.setPointerCapture(e.pointerId);
 });
@@ -491,7 +621,10 @@ stage.addEventListener("pointermove",function(e){
   }
 });
 stage.addEventListener("pointerup",function(){
-  if(drag&&!drag.moved) togglePlay();
+  if(drag&&!drag.moved){
+    togglePlay();
+    if(state.immersive) showMini();
+  }
   drag=null;
 });
 stage.addEventListener("wheel",function(e){
@@ -501,10 +634,13 @@ stage.addEventListener("wheel",function(e){
 },{passive:false});
 
 /* ---------- ajustes ---------- */
-$("rngFont").addEventListener("input",function(){
-  state.font=parseInt(this.value,10);
-  $("outFont").textContent=state.font+" px"; layout(true);
-});
+function setFont(v){
+  state.font=Math.min(96,Math.max(24,Math.round(v)));
+  $("rngFont").value=state.font;
+  $("outFont").textContent=state.font+" px";
+  layout(true);
+}
+$("rngFont").addEventListener("input",function(){setFont(parseInt(this.value,10))});
 $("rngWidth").addEventListener("input",function(){
   state.width=parseInt(this.value,10);
   $("outWidth").textContent=state.width+"%"; layout(true);
@@ -557,7 +693,7 @@ editor.addEventListener("input",renderScript);
 $("btnPaste").addEventListener("click",function(){
   if(navigator.clipboard&&navigator.clipboard.readText){
     navigator.clipboard.readText().then(function(t){
-      if(t&&t.trim()){ editor.value=t; pause(); state.offset=geom().start; renderScript(); toast("Guion pegado 📋"); }
+      if(t&&t.trim()){ editor.value=t; pause(); state.offset=geom().start; state.progressVal=0; renderScript(); toast("Guion pegado 📋"); }
       else toast("El portapapeles está vacío");
     }).catch(function(){ editor.focus(); toast("Pega el texto en el cuadro con el dedo 👆"); });
   }else{ editor.focus(); toast("Pega el texto en el cuadro con el dedo 👆"); }
@@ -565,7 +701,7 @@ $("btnPaste").addEventListener("click",function(){
 $("fileIn").addEventListener("change",function(){
   var f=this.files[0]; if(!f)return;
   var r=new FileReader();
-  r.onload=function(){ editor.value=String(r.result||""); pause(); state.offset=geom().start; renderScript(); toast("Guion abierto: "+f.name); };
+  r.onload=function(){ editor.value=String(r.result||""); pause(); state.offset=geom().start; state.progressVal=0; renderScript(); toast("Guion abierto: "+f.name); };
   r.readAsText(f); this.value="";
 });
 $("btnDownload").addEventListener("click",function(){
@@ -577,10 +713,10 @@ $("btnDownload").addEventListener("click",function(){
   toast("Guion descargado ⬇");
 });
 $("btnExample").addEventListener("click",function(){
-  editor.value=EXAMPLE; pause(); state.offset=geom().start; renderScript(); toast("Ejemplo cargado 🎙️");
+  editor.value=EXAMPLE; pause(); state.offset=geom().start; state.progressVal=0; renderScript(); toast("Ejemplo cargado 🎙️");
 });
 $("btnClear").addEventListener("click",function(){
-  editor.value=""; pause(); state.offset=geom().start; renderScript(); editor.focus();
+  editor.value=""; pause(); state.offset=geom().start; state.progressVal=0; renderScript(); editor.focus();
 });
 
 /* ---------- teclado ---------- */
@@ -594,6 +730,7 @@ document.addEventListener("keydown",function(e){
   else if(e.key==="r"||e.key==="R") restart();
   else if(e.key==="m"||e.key==="M") setMirror(!state.mirrorH,state.mirrorV);
   else if(e.key==="f"||e.key==="F") toggleFull();
+  else if(e.key==="Escape"&&state.immersive) exitImmersive();
 });
 
 /* ---------- arranque ---------- */
