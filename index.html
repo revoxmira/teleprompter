@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Teleprompter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090d; --panel:#0e1219; --panel2:#121926; --line:#1e2939;
+  --ink:#eef3fa; --muted:#8fa1b8; --cyan:#38bdf8; --blue:#2563eb;
+  --amber:#fbbf24; --red:#f87171; --green:#34d399;
+  --stage-bg:#000000; --stage-ink:#e8f6ff;
+  --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Lexend",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{padding:14px 14px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+input,select,textarea{font:inherit}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+
+/* ---------- estadísticas ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-width:0}
+.stat small{display:block;color:var(--muted);font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.stat b{display:block;font-size:21px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat b span{font-size:12px;color:var(--muted);font-weight:500}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}.stat b{font-size:19px}}
+
+/* ---------- escenario ---------- */
+.stage-shell{position:relative}
+.stage{position:relative;height:min(56dvh,560px);min-height:340px;border-radius:var(--radius);
+  background:var(--stage-bg);border:1px solid var(--line);overflow:hidden;touch-action:none;cursor:pointer}
+.stage:fullscreen{height:100%;border:0;border-radius:0}
+.viewport{position:absolute;inset:0;overflow:hidden}
+.mirror{position:absolute;inset:0;will-change:transform}
+.track{will-change:transform}
+.script{margin:0 auto;color:var(--stage-ink);font-weight:600;text-align:left;
+  overflow-wrap:break-word}
+.script p{margin:0 0 .9em}
+.script p:last-child{margin-bottom:0}
+.script .cue{display:inline-block;background:rgba(251,191,36,.16);color:var(--amber);
+  border-radius:8px;padding:.02em .35em;font-weight:800;letter-spacing:.02em}
+.script .fin{text-align:center;color:var(--muted);font-size:.55em;font-weight:500;letter-spacing:.25em;margin-top:1.4em}
+
+/* marcador de lectura */
+.marker{position:absolute;left:0;right:0;z-index:3;pointer-events:none;transform:translateY(-50%)}
+.marker .line{height:2px;margin:0 26px;background:linear-gradient(90deg,transparent,var(--cyan) 12%,var(--cyan) 88%,transparent);opacity:.38}
+.marker .tri{position:absolute;top:50%;transform:translateY(-50%);width:0;height:0;
+  border-top:9px solid transparent;border-bottom:9px solid transparent}
+.marker .tri.l{left:6px;border-left:14px solid var(--cyan)}
+.marker .tri.r{right:6px;border-right:14px solid var(--cyan)}
+.marker.off{display:none}
+
+/* cuenta atrás */
+.countdown{position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(2px)}
+.countdown.show{display:flex}
+.countdown b{font-size:min(34vw,180px);font-weight:800;color:#fff;line-height:1;
+  text-shadow:0 0 60px rgba(56,189,248,.8)}
+.countdown small{position:absolute;bottom:18%;color:#cfe9ff;font-size:15px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+
+/* progreso */
+.progress{position:absolute;left:0;right:0;top:0;height:5px;background:rgba(255,255,255,.08);z-index:4}
+.progress i{display:block;height:100%;width:0;background:var(--cyan);border-radius:0 3px 3px 0}
+.hud{position:absolute;top:12px;right:14px;z-index:4;display:flex;gap:8px;pointer-events:none}
+.hud span{background:rgba(10,15,24,.72);border:1px solid rgba(255,255,255,.14);color:#dbeafe;
+  font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;font-variant-numeric:tabular-nums}
+.hud .rec{color:#fca5a5}
+.hud .rec::before{content:"●";margin-right:6px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.hud .rec::before{animation:none}}
+
+/* controles flotantes */
+.controls{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;
+  display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:999px;
+  background:rgba(13,18,28,.88);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(10px);box-shadow:0 14px 40px rgba(0,0,0,.55);max-width:calc(100% - 16px)}
+.controls button{width:46px;height:46px;min-height:46px;border-radius:50%;display:grid;place-items:center;
+  font-size:19px;color:#dbeafe;flex:0 0 auto}
+.controls button:active{background:rgba(255,255,255,.12)}
+.controls button.on{background:rgba(56,189,248,.22);color:var(--cyan);box-shadow:inset 0 0 0 1px rgba(56,189,248,.55)}
+.controls .play{width:58px;height:58px;background:var(--blue);color:#fff;font-size:24px;
+  box-shadow:0 8px 24px rgba(37,99,235,.55)}
+.controls .play:active{background:#1d4ed8}
+.controls .speedval{min-width:30px;text-align:center;font-weight:700;color:var(--cyan);
+  font-variant-numeric:tabular-nums;font-size:16px}
+.controls .sep{width:1px;height:30px;background:rgba(255,255,255,.16);margin:0 2px;flex:0 0 auto}
+@media(max-width:560px){
+  .controls{gap:0;padding:6px 8px;max-width:calc(100% - 10px)}
+  .controls button{width:38px;height:44px;min-height:44px;font-size:16px}
+  .controls .speedval{min-width:24px;font-size:15px}
+  .controls .play{width:50px;height:50px}
+  .controls .sep{display:none}
+  .controls .hide-m{display:none}
+}
+
+/* ---------- paneles ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.panel h2{margin:0 0 4px;font-size:16px;font-weight:700}
+.panel .sub{margin:0 0 12px;color:var(--muted);font-size:13.5px;line-height:1.45}
+textarea{width:100%;min-height:170px;resize:vertical;background:var(--panel2);color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;padding:13px 14px;font-size:16px;line-height:1.55;outline:none}
+textarea:focus{border-color:var(--cyan)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;gap:7px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:999px;padding:0 16px;font-size:14px;font-weight:600;color:var(--ink)}
+.btn:active{border-color:var(--cyan);color:var(--cyan)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.danger{color:var(--red)}
+.btn input{display:none}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}}
+.ctl{padding:9px 0;border-bottom:1px solid rgba(30,41,57,.6)}
+.ctl:last-child{border-bottom:0}
+.ctl .lab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+.ctl .lab span{font-size:14px;font-weight:600}
+.ctl .lab output{color:var(--cyan);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl p{margin:4px 0 0;color:var(--muted);font-size:12.5px;line-height:1.4}
+input[type=range]{width:100%;height:36px;accent-color:var(--cyan);margin:0;cursor:pointer}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px}
+.seg button{flex:1;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--muted);min-height:40px;padding:0 6px}
+.seg button.on{background:var(--blue);color:#fff}
+.swatches{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.sw{width:44px;height:44px;min-height:44px;border-radius:50%;border:2px solid var(--line);padding:0;position:relative}
+.sw.on{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,.35)}
+.sw.custom{display:grid;place-items:center;background:conic-gradient(#f87171,#fbbf24,#34d399,#38bdf8,#a78bfa,#f87171);overflow:hidden}
+.sw.custom input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-size:13px;line-height:1.5}
+.keys b{color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;
+  border-radius:6px;padding:1px 7px;font-size:12px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  transform:translate(-50%,20px);background:#16202f;border:1px solid var(--line);color:var(--ink);
+  padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .25s;z-index:50;max-width:calc(100% - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Teleprompter">
+<meta name="apple-mobile-web-app-capable" content="yes"></head>
+<body>
+<div class="wrap">
+
+  <section class="stats" aria-label="Datos del guion">
+    <div class="stat"><small>Palabras</small><b id="stWords">0</b></div>
+    <div class="stat"><small>Caracteres</small><b id="stChars">0</b></div>
+    <div class="stat"><small>Duración estimada</small><b id="stDur">0:00</b></div>
+    <div class="stat"><small>Ritmo</small><b id="stWpm">150 <span>pal/min</span></b></div>
+  </section>
+
+  <div class="stage-shell">
+    <div class="stage" id="stage" aria-label="Pantalla del teleprompter. Toca para pausar o seguir, arrastra para moverte por el texto.">
+      <div class="progress"><i id="progBar"></i></div>
+      <div class="hud">
+        <span class="rec" id="hudState" hidden>LEYENDO</span>
+        <span id="hudTime">0:00 / 0:00</span>
+        <span id="hudPct">0%</span>
+      </div>
+      <div class="viewport">
+        <div class="mirror" id="mirror">
+          <div class="track" id="track">
+            <div class="script" id="script"></div>
+          </div>
+        </div>
+      </div>
+      <div class="marker" id="marker"><span class="tri l"></span><div class="line"></div><span class="tri r"></span></div>
+      <div class="countdown" id="countdown"><b id="countNum">3</b><small>Prepárate…</small></div>
+
+      <div class="controls" id="controls">
+        <button class="play" id="btnPlay" aria-label="Reproducir o pausar">▶</button>
+        <button id="btnSlower" aria-label="Más despacio">−</button>
+        <span class="speedval" id="speedVal">5</span>
+        <button id="btnFaster" aria-label="Más rápido">+</button>
+        <span class="sep"></span>
+        <button id="btnRestart" aria-label="Volver al principio" title="Al principio">↺</button>
+        <button id="btnMirrorH" aria-label="Espejo horizontal" title="Espejo horizontal">⇋</button>
+        <button id="btnMirrorV" aria-label="Espejo vertical" title="Espejo vertical">⇅</button>
+        <button id="btnMarker" class="on hide-m" aria-label="Marcador de lectura" title="Marcador">◎</button>
+        <button id="btnFull" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Tu guion</h2>
+    <p class="sub">Pega o escribe aquí tu crónica. Lo que pongas entre corchetes, como <b>[PAUSA]</b> o <b>[MÚSICA]</b>, se marca en ámbar y no cuenta como palabra leída.</p>
+    <textarea id="editor" spellcheck="false" aria-label="Texto del guion"></textarea>
+    <div class="btnrow">
+      <button class="btn primary" id="btnPaste">📋 Pegar texto</button>
+      <label class="btn">📂 Abrir .txt<input type="file" id="fileIn" accept=".txt,text/plain"></label>
+      <button class="btn" id="btnDownload">⬇ Descargar guion</button>
+      <button class="btn" id="btnExample">Ejemplo de crónica</button>
+      <button class="btn danger" id="btnClear">Borrar todo</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Ajustes de lectura</h2>
+    <p class="sub">Todo se puede tocar en directo mientras lees, sin parar el texto.</p>
+    <div class="grid">
+      <div class="ctl">
+        <div class="lab"><span>Velocidad</span><output id="outSpeed"></output></div>
+        <input type="range" id="rngSpeed" min="1" max="10" step="0.5" value="5" aria-label="Velocidad">
+        <p>El ritmo en palabras por minuto manda: la duración estimada se recalcula sola.</p>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Tamaño de letra</span><output id="outFont"></output></div>
+        <input type="range" id="rngFont" min="24" max="96" step="2" value="48" aria-label="Tamaño de letra">
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Ancho de columna</span><output id="outWidth"></output></div>
+        <input type="range" id="rngWidth" min="45" max="96" step="1" value="82" aria-label="Ancho de columna">
+        <p>Columna más estrecha = menos movimiento de ojos ante la cámara.</p>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Posición del marcador</span><output id="outMarker"></output></div>
+        <input type="range" id="rngMarker" min="15" max="70" step="1" value="38" aria-label="Posición del marcador">
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Cuenta atrás al empezar</span><output id="outCount"></output></div>
+        <div class="seg" id="segCount" role="group" aria-label="Cuenta atrás">
+          <button data-v="0">Sin cuenta</button>
+          <button data-v="3" class="on">3 segundos</button>
+          <button data-v="5">5 segundos</button>
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Modo espejo</span><output id="outMirror">Apagado</output></div>
+        <div class="seg" id="segMirror" role="group" aria-label="Modo espejo">
+          <button data-v="off" class="on">Normal</button>
+          <button data-v="h">Horizontal ⇋</button>
+          <button data-v="v">Vertical ⇅</button>
+          <button data-v="hv">Ambos</button>
+        </div>
+        <p>Horizontal para el cristal semitransparente clásico; vertical si el monitor va dado la vuelta.</p>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Color del texto</span><output id="outInk"></output></div>
+        <div class="swatches" id="inkSwatches"></div>
+      </div>
+      <div class="ctl">
+        <div class="lab"><span>Fondo de pantalla</span><output id="outBg"></output></div>
+        <div class="swatches" id="bgSwatches"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Atajos</h2>
+    <div class="keys">
+      <span><b>Espacio</b> pausa / sigue</span>
+      <span><b>↑</b><b>↓</b> velocidad</span>
+      <span><b>←</b><b>→</b> retrocede / avanza</span>
+      <span><b>R</b> al principio</span>
+      <span><b>M</b> espejo horizontal</span>
+      <span><b>F</b> pantalla completa</span>
+      <span>En el móvil: toca la pantalla para pausar y arrastra el texto con el dedo para moverte.</span>
+    </div>
+  </section>
+
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var stage=$("stage"),mirror=$("mirror"),track=$("track"),scriptEl=$("script"),
+    editor=$("editor"),marker=$("marker"),countdown=$("countdown"),countNum=$("countNum");
+
+var EXAMPLE=[
+"Buenas tardes desde Alicante. [PAUSA] Les contamos en directo la crónica de la jornada, con la información de última hora y los testimonios de los protagonistas.",
+"[MÚSICA] El paseo de la Explanada ha amanecido hoy con un ambiente inmejorable: sol, brisa del Mediterráneo y cientos de vecinos disfrutando del domingo junto al puerto.",
+"Según han confirmado fuentes municipales, las obras de mejora del frente litoral avanzan según lo previsto y estarán terminadas antes del verano. [PAUSA] El alcalde ha visitado esta mañana la zona acompañado por los técnicos del proyecto.",
+"[CORTE DE VOZ] Y en deportes, el equipo alicantino se juega esta noche tres puntos clave ante su afición. El estadio registrará una de las mejores entradas de la temporada.",
+"Hasta aquí la crónica. [PAUSA] Seguiremos informando en los próximos boletines. Gracias por acompañarnos."
+].join("\n\n");
+
+var state={
+  playing:false, counting:false, offset:0, speed:5, font:48, width:82,
+  markerPct:38, countdownSec:3, mirrorH:false, mirrorV:false, markerOn:true,
+  ink:"#e8f6ff", bg:"#000000", words:0, lastTs:0, raf:0, wakeLock:null
+};
+
+function wpm(){ return Math.round(70 + state.speed*16); }        // 5 → 150 pal/min
+function durationSec(){ return state.words ? state.words/wpm()*60 : 0; }
+function fmt(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
+
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove("show")},2600);
+}
+
+/* ---------- texto ---------- */
+function escapeHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function renderScript(){
+  var raw=editor.value;
+  var clean=raw.replace(/\[[^\]]*\]/g," ");
+  var words=clean.trim()?clean.trim().split(/\s+/).length:0;
+  state.words=words;
+  $("stWords").textContent=words.toLocaleString("es-ES");
+  $("stChars").textContent=raw.length.toLocaleString("es-ES");
+  updateStats();
+
+  var paras=raw.split(/\n\s*\n/).map(function(p){return p.trim()}).filter(Boolean);
+  if(!paras.length) paras=["Escribe o pega tu guion abajo y pulsa ▶ para empezar a leer."];
+  scriptEl.innerHTML=paras.map(function(p){
+    var html=escapeHtml(p).replace(/\[([^\]]+)\]/g,'<span class="cue">[$1]</span>')
+                          .replace(/\n/g,"<br>");
+    return "<p>"+html+"</p>";
+  }).join("")+'<p class="fin">— FIN —</p>';
+  layout(true);
+}
+function updateStats(){
+  $("stDur").textContent=fmt(durationSec());
+  $("stWpm").innerHTML=wpm()+' <span>pal/min</span>';
+  $("outSpeed").textContent=state.speed+" · "+wpm()+" pal/min";
+  $("speedVal").textContent=(state.speed%1?state.speed.toFixed(1).replace(".",","):state.speed);
+}
+
+/* ---------- geometría ---------- */
+function geom(){
+  var H=stage.clientHeight, m=H*state.markerPct/100;
+  var textH=scriptEl.offsetHeight;
+  var travel=Math.max(0,textH);               // de primera a última línea en el marcador
+  var start=state.mirrorV ? (2*m-H) : 0;
+  return {H:H,marker:m,travel:travel,start:start,end:start+travel};
+}
+function layout(keepProgress){
+  var g0=geom();
+  var prog=g0.travel? (state.offset-g0.start)/g0.travel : 0;
+  scriptEl.style.fontSize=state.font+"px";
+  scriptEl.style.lineHeight="1.45";
+  scriptEl.style.width=state.width+"%";
+  var g=geom();
+  track.style.paddingTop=Math.max(8,g.marker+state.font*0.18)+"px";
+  track.style.paddingBottom=(g.H-g.marker)+"px";
+  if(keepProgress) state.offset=g.start+Math.min(1,Math.max(0,prog))*g.travel;
+  clampOffset(); applyTransform(); updateHud();
+}
+function clampOffset(){
+  var g=geom();
+  state.offset=Math.min(g.end,Math.max(g.start,state.offset));
+}
+function applyTransform(){
+  mirror.style.transform="scale("+(state.mirrorH?-1:1)+","+(state.mirrorV?-1:1)+")";
+  track.style.transform="translateY("+(-state.offset)+"px)";
+  marker.style.top=state.markerPct+"%";
+  marker.classList.toggle("off",!state.markerOn);
+}
+function progress(){
+  var g=geom(); return g.travel?Math.min(1,Math.max(0,(state.offset-g.start)/g.travel)):0;
+}
+function updateHud(){
+  var p=progress(), dur=durationSec();
+  $("progBar").style.width=(p*100)+"%";
+  $("hudPct").textContent=Math.round(p*100)+"%";
+  $("hudTime").textContent=fmt(p*dur)+" / "+fmt(dur);
+}
+
+/* ---------- reproducción ---------- */
+function pxPerSec(){
+  var g=geom(), dur=durationSec();
+  if(!dur||!g.travel) return 40;
+  return g.travel/dur;
+}
+function tick(ts){
+  if(!state.playing) return;
+  if(state.lastTs){
+    var dt=(ts-state.lastTs)/1000;
+    state.offset+=pxPerSec()*dt;
+    var g=geom();
+    if(state.offset>=g.end){ state.offset=g.end; applyTransform(); updateHud(); pause(); toast("Fin del guion 🎬"); return; }
+    applyTransform(); updateHud();
+  }
+  state.lastTs=ts;
+  state.raf=requestAnimationFrame(tick);
+}
+function play(){
+  if(state.playing||state.counting) return;
+  var g=geom();
+  if(state.offset>=g.end-1) state.offset=g.start;          // rebobina si estaba al final
+  var atStart=state.offset<=g.start+1;
+  if(atStart&&state.countdownSec>0){ runCountdown(); return; }
+  startRolling();
+}
+function runCountdown(){
+  state.counting=true;
+  var n=state.countdownSec;
+  countdown.classList.add("show"); countNum.textContent=n;
+  var iv=setInterval(function(){
+    n--;
+    if(n<=0){ clearInterval(iv); countdown.classList.remove("show"); state.counting=false; startRolling(); }
+    else countNum.textContent=n;
+  },1000);
+  countdown._iv=iv;
+}
+function startRolling(){
+  state.playing=true; state.lastTs=0;
+  $("btnPlay").textContent="⏸";
+  $("hudState").hidden=false;
+  state.raf=requestAnimationFrame(tick);
+  requestWake();
+}
+function pause(){
+  state.playing=false;
+  cancelAnimationFrame(state.raf);
+  if(state.counting){ clearInterval(countdown._iv); countdown.classList.remove("show"); state.counting=false; }
+  $("btnPlay").textContent="▶";
+  $("hudState").hidden=true;
+  releaseWake();
+}
+function togglePlay(){ (state.playing||state.counting)?pause():play(); }
+function restart(){
+  var was=state.playing; pause();
+  state.offset=geom().start; applyTransform(); updateHud();
+  if(was) play();
+}
+function requestWake(){
+  try{ if(navigator.wakeLock) navigator.wakeLock.request("screen").then(function(w){state.wakeLock=w}).catch(function(){}); }catch(e){}
+}
+function releaseWake(){ try{ if(state.wakeLock){state.wakeLock.release(); state.wakeLock=null;} }catch(e){} }
+
+/* ---------- controles ---------- */
+$("btnPlay").addEventListener("click",function(e){e.stopPropagation();togglePlay()});
+$("btnRestart").addEventListener("click",function(e){e.stopPropagation();restart();toast("Al principio ↺")});
+function setSpeed(v){
+  state.speed=Math.min(10,Math.max(1,Math.round(v*2)/2));
+  $("rngSpeed").value=state.speed; updateStats(); updateHud();
+}
+$("btnSlower").addEventListener("click",function(e){e.stopPropagation();setSpeed(state.speed-0.5)});
+$("btnFaster").addEventListener("click",function(e){e.stopPropagation();setSpeed(state.speed+0.5)});
+$("rngSpeed").addEventListener("input",function(){setSpeed(parseFloat(this.value))});
+
+function setMirror(h,v){
+  state.mirrorH=h; state.mirrorV=v;
+  $("btnMirrorH").classList.toggle("on",h);
+  $("btnMirrorV").classList.toggle("on",v);
+  var mode=h&&v?"hv":h?"h":v?"v":"off";
+  Array.prototype.forEach.call($("segMirror").children,function(b){
+    b.classList.toggle("on",b.dataset.v===mode);
+  });
+  $("outMirror").textContent={off:"Apagado",h:"Horizontal",v:"Vertical",hv:"Ambos"}[mode];
+  layout(true);
+}
+$("btnMirrorH").addEventListener("click",function(e){e.stopPropagation();setMirror(!state.mirrorH,state.mirrorV)});
+$("btnMirrorV").addEventListener("click",function(e){e.stopPropagation();setMirror(state.mirrorH,!state.mirrorV)});
+$("segMirror").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b)return;
+  setMirror(b.dataset.v.indexOf("h")>-1,b.dataset.v.indexOf("v")>-1);
+});
+$("btnMarker").addEventListener("click",function(e){
+  e.stopPropagation(); state.markerOn=!state.markerOn;
+  this.classList.toggle("on",state.markerOn); applyTransform();
+});
+function toggleFull(){
+  try{
+    if(document.fullscreenElement) document.exitFullscreen();
+    else if(stage.requestFullscreen) stage.requestFullscreen();
+    else toast("En Safari: gira el iPhone y usa el modo horizontal 📱");
+  }catch(e){ toast("Pantalla completa no disponible aquí"); }
+}
+$("btnFull").addEventListener("click",function(e){e.stopPropagation();toggleFull()});
+document.addEventListener("fullscreenchange",function(){ setTimeout(function(){layout(true)},60); });
+window.addEventListener("resize",function(){layout(true)});
+
+/* tocar / arrastrar en la pantalla */
+var drag=null;
+stage.addEventListener("pointerdown",function(e){
+  if(e.target.closest(".controls")) return;
+  drag={y:e.clientY,offset:state.offset,moved:false,wasPlaying:state.playing};
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove",function(e){
+  if(!drag) return;
+  var dy=e.clientY-drag.y;
+  if(Math.abs(dy)>6){ drag.moved=true; if(state.playing) pause(); }
+  if(drag.moved){
+    state.offset=drag.offset + (state.mirrorV? dy : -dy);
+    clampOffset(); applyTransform(); updateHud();
+  }
+});
+stage.addEventListener("pointerup",function(){
+  if(drag&&!drag.moved) togglePlay();
+  drag=null;
+});
+stage.addEventListener("wheel",function(e){
+  e.preventDefault();
+  state.offset+=(state.mirrorV?-e.deltaY:e.deltaY);
+  clampOffset(); applyTransform(); updateHud();
+},{passive:false});
+
+/* ---------- ajustes ---------- */
+$("rngFont").addEventListener("input",function(){
+  state.font=parseInt(this.value,10);
+  $("outFont").textContent=state.font+" px"; layout(true);
+});
+$("rngWidth").addEventListener("input",function(){
+  state.width=parseInt(this.value,10);
+  $("outWidth").textContent=state.width+"%"; layout(true);
+});
+$("rngMarker").addEventListener("input",function(){
+  state.markerPct=parseInt(this.value,10);
+  $("outMarker").textContent=state.markerPct+"%"; layout(true);
+});
+$("segCount").addEventListener("click",function(e){
+  var b=e.target.closest("button"); if(!b)return;
+  state.countdownSec=parseInt(b.dataset.v,10);
+  Array.prototype.forEach.call(this.children,function(x){x.classList.toggle("on",x===b)});
+  $("outCount").textContent=state.countdownSec?state.countdownSec+" s":"Sin cuenta";
+});
+
+var INKS=[["Blanco","#ffffff"],["Cian","#7dd3fc"],["Amarillo","#fde047"],["Verde","#86efac"],["Ámbar","#fcd34d"],["Negro","#111827"]];
+var BGS=[["Negro","#000000"],["Azul noche","#0a1628"],["Gris","#1f2937"],["Verde oscuro","#052e22"],["Blanco","#ffffff"],["Papel","#f5efe0"]];
+function buildSwatches(el,list,apply,out){
+  list.forEach(function(item){
+    var b=document.createElement("button");
+    b.className="sw"; b.style.background=item[1]; b.title=item[0];
+    b.setAttribute("aria-label",item[0]);
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(el.children,function(x){x.classList.remove("on")});
+      b.classList.add("on"); out.textContent=item[0]; apply(item[1]);
+    });
+    el.appendChild(b);
+  });
+  var lab=document.createElement("label");
+  lab.className="sw custom"; lab.title="Color a tu gusto";
+  lab.innerHTML='<input type="color" aria-label="Color personalizado">';
+  lab.querySelector("input").addEventListener("input",function(){
+    Array.prototype.forEach.call(el.children,function(x){x.classList.remove("on")});
+    lab.classList.add("on"); out.textContent="A tu gusto"; apply(this.value);
+  });
+  el.appendChild(lab);
+  return el;
+}
+var inkEl=buildSwatches($("inkSwatches"),INKS,function(c){
+  state.ink=c; document.documentElement.style.setProperty("--stage-ink",c);
+},$("outInk"));
+var bgEl=buildSwatches($("bgSwatches"),BGS,function(c){
+  state.bg=c; document.documentElement.style.setProperty("--stage-bg",c);
+},$("outBg"));
+inkEl.children[1].click();   // cian, como el de referencia
+bgEl.children[0].click();    // negro
+
+/* ---------- guion: pegar, abrir, descargar ---------- */
+editor.addEventListener("input",renderScript);
+$("btnPaste").addEventListener("click",function(){
+  if(navigator.clipboard&&navigator.clipboard.readText){
+    navigator.clipboard.readText().then(function(t){
+      if(t&&t.trim()){ editor.value=t; pause(); state.offset=geom().start; renderScript(); toast("Guion pegado 📋"); }
+      else toast("El portapapeles está vacío");
+    }).catch(function(){ editor.focus(); toast("Pega el texto en el cuadro con el dedo 👆"); });
+  }else{ editor.focus(); toast("Pega el texto en el cuadro con el dedo 👆"); }
+});
+$("fileIn").addEventListener("change",function(){
+  var f=this.files[0]; if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){ editor.value=String(r.result||""); pause(); state.offset=geom().start; renderScript(); toast("Guion abierto: "+f.name); };
+  r.readAsText(f); this.value="";
+});
+$("btnDownload").addEventListener("click",function(){
+  var blob=new Blob([editor.value],{type:"text/plain;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="guion-teleprompter.txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  toast("Guion descargado ⬇");
+});
+$("btnExample").addEventListener("click",function(){
+  editor.value=EXAMPLE; pause(); state.offset=geom().start; renderScript(); toast("Ejemplo cargado 🎙️");
+});
+$("btnClear").addEventListener("click",function(){
+  editor.value=""; pause(); state.offset=geom().start; renderScript(); editor.focus();
+});
+
+/* ---------- teclado ---------- */
+document.addEventListener("keydown",function(e){
+  if(/TEXTAREA|INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  if(e.code==="Space"){ e.preventDefault(); togglePlay(); }
+  else if(e.key==="ArrowUp"){ e.preventDefault(); setSpeed(state.speed+0.5); }
+  else if(e.key==="ArrowDown"){ e.preventDefault(); setSpeed(state.speed-0.5); }
+  else if(e.key==="ArrowRight"){ state.offset+=stage.clientHeight*0.25; clampOffset(); applyTransform(); updateHud(); }
+  else if(e.key==="ArrowLeft"){ state.offset-=stage.clientHeight*0.25; clampOffset(); applyTransform(); updateHud(); }
+  else if(e.key==="r"||e.key==="R") restart();
+  else if(e.key==="m"||e.key==="M") setMirror(!state.mirrorH,state.mirrorV);
+  else if(e.key==="f"||e.key==="F") toggleFull();
+});
+
+/* ---------- arranque ---------- */
+if(window.innerWidth<560){ state.font=34; $("rngFont").value=34; }
+editor.value=EXAMPLE;
+$("outFont").textContent=state.font+" px";
+$("outWidth").textContent=state.width+"%";
+$("outMarker").textContent=state.markerPct+"%";
+$("outCount").textContent=state.countdownSec+" s";
+renderScript();
+state.offset=geom().start; applyTransform(); updateHud();
+})();
+</script>
+</body>
+</html>
